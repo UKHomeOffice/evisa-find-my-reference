@@ -49,7 +49,7 @@ At this time, this service does not contain any content that is exempt from the 
 
 ### Preparation of this accessibility statement
 
-This statement was prepared on 10 October 2024. It was last reviewed on 18 March 2025.
+This statement was prepared on 10 October 2024. It was last reviewed on 08 December 2026.
 
 This website was last tested on 10 October 2024. The test was carried out internally by the Home Office.
 
