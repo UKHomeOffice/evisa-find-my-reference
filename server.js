@@ -3,7 +3,7 @@
 const hof = require('hof');
 const config = require('./config.js');
 const busboy = require('busboy');
-const bl = require('bl');
+const { buffer } = require('node:stream/consumers');
 const logger = require('hof/lib/logger')({ env: config.env });
 const { sanitiseFilename } = require('./utils');
 
@@ -30,6 +30,8 @@ app.use((req, res, next) => {
 
   req.files = req.files || {};
   req.body = req.body || {};
+  const pendingFiles = [];
+  let fileError;
 
   const bb = busboy({
     headers: req.headers,
@@ -55,32 +57,31 @@ app.use((req, res, next) => {
       return;
     }
 
-    file.pipe(bl((err, data) => {
-      if (err) {
-        const errorMessage = `Failed to process file during streaming operation: ${err}`;
-        logger.error(errorMessage);
-        next(new Error(errorMessage));
-        return;
-      }
-
-      const isDataEmpty = data.length === 0;
-
-      if (isDataEmpty) {
-        logger.error(`Empty file received, data length: ${data.length}, 
+    pendingFiles.push(
+      buffer(file)
+        .then(data => {
+          if (data.length === 0) {
+            logger.error(`Empty file received, data length: ${data.length}, 
           filename: ${sanitiseFilename(fileInfo.filename)}`);
-        next(new Error('Empty file received'));
-        return;
-      }
+            fileError = fileError || new Error('Empty file received');
+            return;
+          }
 
-      req.files[key] = {
-        data: file.truncated ? null : data,
-        name: fileInfo.filename || null,
-        encoding: fileInfo.encoding,
-        mimetype: fileInfo.mimeType,
-        truncated: file.truncated,
-        size: Buffer.byteLength(data, 'binary')
-      };
-    }));
+          req.files[key] = {
+            data: file.truncated ? null : data,
+            name: fileInfo.filename || null,
+            encoding: fileInfo.encoding,
+            mimetype: fileInfo.mimeType,
+            truncated: file.truncated,
+            size: Buffer.byteLength(data, 'binary')
+          };
+        })
+        .catch(err => {
+          const errorMessage = `Failed to process file during streaming operation: ${err}`;
+          logger.error(errorMessage);
+          fileError = fileError || new Error(errorMessage);
+        })
+    );
   });
 
   bb.on('error', err => {
@@ -90,7 +91,8 @@ app.use((req, res, next) => {
   });
 
   bb.on('finish', () => {
-    next();
+    // buffer() resolves asynchronously, so wait for every file before continuing
+    Promise.all(pendingFiles).then(() => next(fileError));
   });
 
   req.pipe(bb);
