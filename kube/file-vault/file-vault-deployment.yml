@@ -36,8 +36,7 @@ spec:
     spec:
       containers:
         - name: file-vault
-          # v3.0.1 28th August 2025
-          image: quay.io/ukhomeofficedigital/file-vault:3.0.1@sha256:44f35820701981eeb3371d332e6fd53f697e1bcd60f75731a57e8da6edb7bed5
+          image: quay.io/ukhomeofficedigital/file-vault:3.3.1@sha256:abcaf4424c0bd83f9f0b0e1ed4dfcebfdf29e08a7467560ab3bcc7c3c59c6ee6
           imagePullPolicy: Always
           resources:
             limits:
@@ -68,6 +67,8 @@ spec:
             - name: DEBUG
               value: "*"
             {{ end }}
+            - name: FILE_EXTENSION_WHITELIST
+              value: "pdf,jpeg,jpg,png,gif"
             - name: PORT
               value: "3000"
             - name: CLAMAV_REST_URL
